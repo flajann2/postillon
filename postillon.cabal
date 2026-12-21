@@ -1,0 +1,115 @@
+cabal-version:      3.14
+name:               postillon
+
+-- PVP summary:     +-+------- breaking API changes
+--                  | | +----- non-breaking API additions
+--                  | | | +--- code changes with no API change
+version:            0.1.0.0
+
+-- A short (one-line) description of the package.
+-- synopsis:
+
+-- A longer description of the package.
+-- description:
+
+-- The license under which the package is released.
+license:            MIT
+
+-- The file containing the license text.
+license-file:       LICENSE
+
+-- The package author(s).
+author:             Fred Mitchell
+
+-- An email address to which users can send suggestions, bug reports, and patches.
+maintainer:         eltoro@atomlogik.de
+
+-- A copyright notice.
+-- copyright:
+category:           Network
+build-type:         Simple
+
+-- Extra doc files to be distributed with the package, such as a CHANGELOG or a README.
+extra-doc-files:
+    CHANGELOG.org
+    README.org
+
+-- Extra source files to be distributed with the package, such as examples, or a tutorial module.
+-- extra-source-files:
+
+common extensions
+    default-language: GHC2024
+
+common ghc-options
+    ghc-options: -Wall -Widentities
+
+common rts-options
+    ghc-options: -rtsopts -threaded "-with-rtsopts=-N"
+
+common shared
+       build-depends: base ^>=4.22.0.0
+                    , pretty-simple
+                    , random
+                    , ghc
+                    , ghc-paths
+                    , ghc-prim
+                    , zeromq4-haskell
+                    , lens
+                    , bytestring
+                    , cereal
+                    , cborg-json
+                    , haskell-gi
+                    , async
+                    , stm
+                    , stm-chans
+                    , stm-containers
+                    , containers
+                    , text
+                    , ulid
+                    , wide-word
+                    , liquidhaskell
+                    , liquidhaskell-boot
+                    , liquid-prelude
+                    , unagi-chan
+                    , conduit
+                    , clock
+                    , acid-state
+           
+library
+    import:    extensions
+    import:    ghc-options
+    import:    shared
+    -- Modules exported by the library.
+    exposed-modules:  Data.Flow.Zio
+                    , Data.Flow.Zio.Common
+                    , Data.Flow.Zio.Dealer
+                    , Data.Flow.Zio.Router
+    hs-source-dirs:   lib
+    default-language: GHC2024
+
+test-suite postillon-test
+    import:           extensions
+    import:           ghc-options
+    import:           rts-options
+
+    default-language: GHC2024
+
+    -- Modules included in this executable, other than Main.
+    -- other-modules:
+
+    -- LANGUAGE extensions used by modules in this package.
+    -- other-extensions:
+
+    -- The interface type and version of the test suite.
+    type:             exitcode-stdio-1.0
+
+    -- Directories containing source files.
+    hs-source-dirs:   test
+
+    -- The entrypoint to the test suite.
+    main-is:          Main.hs
+
+    -- Test dependencies.
+    build-depends:
+         base ^>=4.22.0.0
+       , postillon
