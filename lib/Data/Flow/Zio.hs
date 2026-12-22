@@ -1,61 +1,54 @@
+{-# LANGUAGE DeriveGeneric, DeriveAnyClass, DerivingStrategies #-}
+{-# OPTIONS_GHC -Wno-orphans #-}
 
-{-# LANGUAGE OverloadedStrings, DeriveGeneric, DeriveAnyClass #-}
-{-# LANGUAGE UndecidableInstances, StandaloneDeriving #-}
+-- | Module    : Data.Flow.Zio
+-- Description : ZeroMQ-based data flow: stream types and dealer/router
+-- Copyright   : (c) 2025 Fred Mitchell & Atomlogik
+-- License     : MIT
+-- Maintainer  : eltoro@atomlogik.de
+-- Stability   : experimental
+-- Portability : portable
+module Data.Flow.Zio
+  ( module Data.Flow.Zio.Common
+  , module Data.Flow.Zio.Dealer
+  , module Data.Flow.Zio.Router
+  , Topic(..)
+  , Address(..)
+  , Port(..)
+  , NameID(..)
+  , Sequence(..)
+  , PopID(..)
+  , Payload(..)
+  , newSequence
+  ) where
 
-module Data.Flow.Zio ( module Data.Stream.Zio.Dealer
-                       , module Data.Stream.Zio.Router
-                       ) where
-
-import Control.Applicative
-import Control.Monad (forever)
-import Control.Exception (bracket)
-import Data.Monoid
-import Data.String
-import Data.ByteString (ByteString)
-import System.IO
-import System.Exit
-import System.Environment ()
-import System.ZMQ4
-import Data.Serialize ( decode, encode, Serialize )
-import qualified Data.ByteString.Char8 as CS
+import Data.Serialize (Serialize(..))
+import Data.ULID (getULID, ulidToInteger)
+import Data.WideWord.Word128 (Word128(..))
 import GHC.Generics (Generic)
 
-import Data.ULID
-import Data.WideWord.Word128
-import Engine.NEAT.NeatMonad ( NeatM, getConfig )
-import RealNum
-import GHC.Plugins (assertPprMaybe)
+import Data.Flow.Zio.Common
+import Data.Flow.Zio.Dealer
+import Data.Flow.Zio.Router
 
-import Data.Stream.Zio.Dealer
-import Data.Stream.Zio.Router
+-- | cereal has no instance for Word128, so encode it as two Word64s.
+instance Serialize Word128 where
+  put (Word128 hi lo) = put hi >> put lo
+  get = Word128 <$> get <*> get
 
--- import Data.HashMap.Internal.Array (new)
-
--- | Generate unique ULIDs as Word128 integers
---   for Sequence numbers
-newSequence :: IO Sequence
-newSequence = do
-  i <- fmap integerToWW $ ulidToInteger <$> getULID
-  return $ Sequence i
-  where
-    integerToWW i = fromInteger i
-
-newtype Topic    = Topic    String   deriving (Show, Generic, Serialize)
-newtype Address  = Address  String   deriving (Show, Generic, Serialize)
-newtype Port     = Port     Int      deriving (Show, Generic, Serialize)
-newtype PopID    = PopID    Sequence deriving (Show, Generic)
+newtype Topic   = Topic   String  deriving stock (Show, Generic) deriving anyclass Serialize
+newtype Address = Address String  deriving stock (Show, Generic) deriving anyclass Serialize
+newtype Port    = Port    Int     deriving stock (Show, Generic) deriving anyclass Serialize
 
 -- | NameID is the identifier for a stream instance.
---   TODO: Finbd a better name for this! StreamID?
-newtype NameID   = NameID   String  deriving (Show, Generic, Serialize)
+--   TODO: Find a better name for this! StreamID?
+newtype NameID  = NameID  String  deriving stock (Show, Generic) deriving anyclass Serialize
 
--- | Sequence ID for making sortable "UUIDs"
---   If the use gets more specific,
---   one should derive a new type from this.
-newtype Sequence = Sequence Word128 deriving (Show, Generic)
+-- | Sequence ID for making sortable "UUIDs".
+--   If the use gets more specific, derive a new type from this.
+newtype Sequence = Sequence Word128 deriving stock (Show, Eq, Ord, Generic) deriving anyclass Serialize
 
-deriving instance Serialize Word128  => Serialize Sequence
-deriving instance Serialize Sequence => Serialize PopID
+newtype PopID   = PopID   Sequence deriving stock (Show, Generic) deriving anyclass Serialize
 
 -- | Payload defines the handshake flow.
 data Payload a = Payload       NameID Sequence a
@@ -65,26 +58,8 @@ data Payload a = Payload       NameID Sequence a
                | NoData        NameID
                deriving (Show, Generic)
 
-deriving instance (Serialize a
-                  , Serialize Word128
-                  , Serialize Sequence
-                  , Serialize PopID) => Serialize (Payload a)
+instance Serialize a => Serialize (Payload a)
 
-sendZioStream :: forall a1. (Serialize a1, Serialize Word128) => NameID
-              -> Address
-              -> Topic
-              -> (Payload a1 -> Payload a1)
-              -> NeatM a1 ()
-              
-sendZioStream (NameID nid) (Address addr) (Topic topic) f = do
-  cfg <- getConfig
-  return ()
-  where
-    serPayload :: forall a2. (Serialize a2) => (Payload a2) -> ByteString
-    serPayload = encode
-
-recvZioStream ::  forall a1. (Serialize a1) => Address
-              -> Topic
-              -> (Payload a1 -> Bool)
-              -> NeatM a1 (Payload a1)
-recvZioStream (Address addr) (Topic topic) f = undefined 
+-- | Generate a unique, time-sortable sequence number from a ULID.
+newSequence :: IO Sequence
+newSequence = Sequence . fromInteger . ulidToInteger <$> getULID

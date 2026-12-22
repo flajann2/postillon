@@ -1,36 +1,41 @@
+-- | Latency test, timing side. Start zmq-local-lat first.
+--
+--   usage: zmq-remote-lat <connect-to> <message-size> <roundtrip-count>
+--   e.g.   zmq-remote-lat tcp://localhost:5558 1024 10000
+module Main (main) where
+
 import Control.Monad
-import System.IO
-import System.Exit
-import System.Environment
-import Data.Time.Clock
-import System.ZMQ4.Monadic
 import qualified Data.ByteString as SB
+import GHC.Clock (getMonotonicTime)
+import System.Environment (getArgs)
+import System.Exit (exitFailure)
+import System.IO
+import System.ZMQ4.Monadic
+import Text.Printf (printf)
 
 main :: IO ()
 main = do
-    args <- getArgs
-    when (length args /= 3) $ do
-        hPutStrLn stderr usage
-        exitFailure
-    let connTo  = args !! 0
-        size    = read $ args !! 1
-        rounds  = read $ args !! 2
-        message = SB.replicate size 0x65
-    runZMQ $ do
-        s <- socket Req
-        connect s connTo
-        start <- liftIO $ getCurrentTime
-        loop s rounds message
-        end <- liftIO $ getCurrentTime
-        liftIO $ print (diffUTCTime end start)
-  where
-    loop s r msg = unless (r <= 0) $ do
-        send s [] msg
-        msg' <- receive s
-        when (SB.length msg' /= SB.length msg) $
-            error "message of incorrect size received"
-        loop s (r - 1) msg
+  args <- getArgs
+  (connTo, size, rounds) <- case args of
+    [c, s, r] -> pure (c, read s, read r :: Int)
+    _         -> hPutStrLn stderr usage >> exitFailure
+  let message = SB.replicate size 0x65
+  runZMQ $ do
+    s <- socket Req
+    connect s connTo
+    start <- liftIO getMonotonicTime
+    replicateM_ rounds $ do
+      send s [] message
+      msg' <- receive s
+      when (SB.length msg' /= size) $
+        error "message of incorrect size received"
+    end <- liftIO getMonotonicTime
+    let total = end - start
+    liftIO $ do
+      printf "message size: %d [B]\n" size
+      printf "roundtrip count: %d\n" rounds
+      printf "total time: %.3f [s]\n" total
+      printf "average latency: %.3f [us]\n" (total / fromIntegral rounds / 2 * 1e6)
 
 usage :: String
-usage = "usage: remote_lat <connect-to> <message-size> <roundtrip-count>"
-
+usage = "usage: zmq-remote-lat <connect-to> <message-size> <roundtrip-count>"

@@ -1,31 +1,30 @@
+-- | Latency test, echo side. Start this first, then zmq-remote-lat.
+--
+--   usage: zmq-local-lat <bind-to> <message-size> <roundtrip-count>
+--   e.g.   zmq-local-lat tcp://*:5558 1024 10000
+module Main (main) where
+
 import Control.Monad
-import System.IO
-import System.Exit
-import System.Environment
-import System.ZMQ4.Monadic
 import qualified Data.ByteString as SB
+import System.Environment (getArgs)
+import System.Exit (exitFailure)
+import System.IO
+import System.ZMQ4.Monadic
 
 main :: IO ()
 main = do
-    args <- getArgs
-    when (length args /= 3) $ do
-        hPutStrLn stderr usage
-        exitFailure
-    let bindTo = args !! 0
-        size   = read $ args !! 1
-        rounds = read $ args !! 2
-    runZMQ $ do
-        s <- socket Rep
-        bind s bindTo
-        loop s rounds size
-  where
-    loop s r sz = unless (r <= 0) $ do
-        msg <- receive s
-        when (SB.length msg /= sz) $
-            error "message of incorrect size received"
-        send s [] msg
-        loop s (r - 1) sz
+  args <- getArgs
+  (bindTo, size, rounds) <- case args of
+    [b, s, r] -> pure (b, read s, read r)
+    _         -> hPutStrLn stderr usage >> exitFailure
+  runZMQ $ do
+    s <- socket Rep
+    bind s bindTo
+    replicateM_ rounds $ do
+      msg <- receive s
+      when (SB.length msg /= size) $
+        error "message of incorrect size received"
+      send s [] msg
 
 usage :: String
-usage = "usage: local_lat <bind-to> <message-size> <roundtrip-count>"
-
+usage = "usage: zmq-local-lat <bind-to> <message-size> <roundtrip-count>"

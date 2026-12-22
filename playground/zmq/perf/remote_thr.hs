@@ -1,27 +1,29 @@
+-- | Throughput test, sending side. Start zmq-local-thr first.
+--
+--   usage: zmq-remote-thr <connect-to> <message-size> <message-count>
+--   e.g.   zmq-remote-thr tcp://localhost:5557 1024 100000
+module Main (main) where
+
 import Control.Monad
-import Control.Concurrent
-import System.IO
-import System.Exit
-import System.Environment
-import System.ZMQ4.Monadic
 import qualified Data.ByteString as SB
+import System.Environment (getArgs)
+import System.Exit (exitFailure)
+import System.IO
+import System.ZMQ4.Monadic
 
 main :: IO ()
 main = do
-    args <- getArgs
-    when (length args /= 3) $ do
-        hPutStrLn stderr usage
-        exitFailure
-    let connTo  = args !! 0
-        size    = read $ args !! 1
-        count   = read $ args !! 2
-        message = SB.replicate size 0x65
-    runZMQ $ do
-        s <- socket Pub
-        connect s connTo
-        replicateM_ count $ send s [] message
-        liftIO $ threadDelay 10000000
+  args <- getArgs
+  (connTo, size, count) <- case args of
+    [c, s, n] -> pure (c, read s, read n)
+    _         -> hPutStrLn stderr usage >> exitFailure
+  let message = SB.replicate size 0x65
+  -- PUSH waits for the peer and the context lingers until every
+  -- message is delivered, so no sleep is needed before exiting.
+  runZMQ $ do
+    s <- socket Push
+    connect s connTo
+    replicateM_ count $ send s [] message
 
 usage :: String
-usage = "usage: remote_thr <connect-to> <message-size> <message-count>"
-
+usage = "usage: zmq-remote-thr <connect-to> <message-size> <message-count>"

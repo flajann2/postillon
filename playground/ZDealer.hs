@@ -1,43 +1,43 @@
-{-# LANGUAGE OverloadedStrings #-}
-
-module Main where
-
-import Data.Stream.Zio
-import Control.Monad
-import GHC.Generics (Generic)
-import Data.Serialize ( Serialize )
+module Main (main) where
 
 {-
-Test of the Object Dealer that will run outside of
-the SpikingNeat Engine.
+Test of the Data.Flow.Zio dealer, running outside of any engine.
+Streams serialized 'Payload's of simulated data to a zio-router.
+
+  usage: zio-dealer <uniqueID> [<endpoint>]
 -}
 
-data SimulatedDatum a = SimDat [a]
-                      deriving ( Show
-                               , Generic
-                               , Serialize)
+import qualified Data.ByteString.Char8 as CS
+import Data.Serialize (encode)
+import System.Environment (getArgs)
+import System.Exit (exitFailure)
+import System.IO (BufferMode(..), hPutStrLn, hSetBuffering, stderr, stdout)
+
+import Data.Flow.Zio
+import SimDatum
 
 main :: IO ()
 main = do
-  startClient
-  recdPopIDs
-  forever $ do
-    getDatum
-    sendDatum2SN
-    recdPopIDs
-    
+  hSetBuffering stdout LineBuffering
+  args <- getArgs
+  (uid, endpoint) <- case args of
+    [u]    -> pure (u, "tcp://localhost:5555")
+    [u, e] -> pure (u, e)
+    _      -> do
+      hPutStrLn stderr "usage: zio-dealer <uniqueID> [<endpoint>]"
+      exitFailure
+  dealerForever endpoint (UniqueID uid) (produce uid) handle
   where
-    startStream   = undefined -- start client and receive  PopIDs
-    recdPopIDs    = undefined
-    getDatum      = undefined -- generate some data here to be streamed
-    sendDatum2SN  = undefined
-    getResults    = undefined -- result vectors should be processed in a different module?
-    computeErrors = undefined
-    sendErrors    = undefined
-    sendEndStream = undefined 
-    evaluate = do -- later this should be a seperate module
-      getResults     
-      computeErrors
-      sendErrors
-    
-    
+    produce uid i = do
+      sq <- newSequence
+      let datum = SimDat (getDatum i)
+      putStrLn $ "Sending datum " <> show i <> ": " <> show datum
+      pure $ encode (Payload (NameID uid) sq datum)
+
+    handle msg
+      | msg == pACK = pure ()
+      | otherwise   = CS.putStrLn $ CS.pack "Received: " <> msg
+
+-- | Generate some data to be streamed.
+getDatum :: Int -> [Double]
+getDatum i = [ sin (fromIntegral (i + k) / 10) | k <- [0 .. 3] ]

@@ -1,42 +1,35 @@
-{-# LANGUAGE OverloadedStrings #-}
+-- | Chat publisher: reads lines and publishes them, prefixed by your name.
+--   Pair it with one or more zmq-display subscribers.
+--
+--   usage: zmq-prompt <address> <username>
+--   e.g.   zmq-prompt tcp://*:5556 fred
+module Main (main) where
 
-module Main where
-
-import Control.Monad
-import Data.String
+import Control.Monad (forever)
 import qualified Data.ByteString.Char8 as CS
+import System.Environment (getArgs)
+import System.Exit (exitFailure)
 import System.IO
-import System.Exit
-import System.Environment
-import System.ZMQ4.Monadic ( bind
-                           , runZMQ
-                           , send
-                           , socket
-                           , liftIO
-                           , Pub(Pub)
-                           , Dealer(..) )
-import Data.Serialize
+import System.ZMQ4.Monadic
 
 main :: IO ()
 main = do
-    args <- getArgs
-    when (length args /= 2) $ do
-        hPutStrLn stderr "usage: prompt <address> <username>"
-        exitFailure
-    let addr  = head args
-        name  = fromString (args !! 1) <> ": "
-        nameB = CS.pack name
-    putStrLn $ "addr: " <> addr <> " name: " <> name
-    runZMQ $ do
-        pub <- socket Pub
-        bind pub addr
-        forever $ do
-            line <- liftIO $ fromString <$> promptLine
-            send pub [] (nameB <> line)
-              where
-                promptLine :: IO String
-                promptLine = do
-                  putStr ">> "
-                  hFlush stdout
-                  ll <- getLine
-                  return ll
+  args <- getArgs
+  (addr, name) <- case args of
+    [a, n] -> pure (a, n)
+    _      -> do
+      hPutStrLn stderr "usage: zmq-prompt <address> <username>"
+      exitFailure
+  let prefix = CS.pack (name <> ": ")
+  putStrLn $ "addr: " <> addr <> " name: " <> name
+  runZMQ $ do
+    pub <- socket Pub
+    bind pub addr
+    forever $ do
+      line <- liftIO promptLine
+      send pub [] (prefix <> CS.pack line)
+  where
+    promptLine = do
+      putStr ">> "
+      hFlush stdout
+      getLine

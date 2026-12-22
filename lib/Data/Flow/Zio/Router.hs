@@ -1,69 +1,60 @@
-
 {-# LANGUAGE OverloadedStrings #-}
 
--- | Module    : Data.Stream.Zio.Router
--- Description : 
+-- | Module    : Data.Flow.Zio.Router
+-- Description : Raw payload router
 -- Copyright   : (c) 2025 Fred Mitchell & Atomlogik
 -- License     : MIT
--- Maintainer  : fred.mitchell@atomlogik.de
--- Stability   : stable
+-- Maintainer  : eltoro@atomlogik.de
+-- Stability   : experimental
 -- Portability : portable
-module Data.Flow.Zio.Router where
+module Data.Flow.Zio.Router
+  ( routerForever
+  ) where
 
-import Control.Concurrent
---- import Control.Concurrent.Chan.Unagi
-import Control.Concurrent.STM
-import Control.Monad
-import Data.ByteString.Char8 (unpack, ByteString)
+import Control.Monad (forever, unless, when)
+import Data.ByteString.Char8 (ByteString, unpack)
+import Data.IORef
 import Data.List.NonEmpty (NonEmpty(..))
-import System.ZMQ4
 import qualified Data.Set as Set
+import GHC.Clock (getMonotonicTime)
+import System.ZMQ4
 
-import Data.Stream.Zio.Common
+import Data.Flow.Zio.Common
 
-routerForever ::IO (UniqueID, BSPayload) -> ((UniqueID, BSPayload) -> IO ()) -> IO ()
-routerForever _zrcv _zresp = withContext $ \ctx -> do
+-- | Bind a router and loop forever.
+--
+--   Every dealer that sends anything is registered. Every @interval@
+--   milliseconds the router sends 'pSTART' to all registered dealers.
+--   Payloads (anything other than 'pHELLO') go to the handler, and each
+--   message is answered with 'pACK'.
+--
+--   Everything runs on one thread, because ZeroMQ sockets must not be
+--   shared between threads; 'poll' with a timeout drives the broadcast.
+routerForever :: Endpoint                            -- ^ endpoint to bind
+              -> Int                                 -- ^ START interval, ms
+              -> ((UniqueID, ByteString) -> IO ())   -- ^ payload handler
+              -> IO ()
+routerForever endpoint interval handle =
+  withContext $ \ctx ->
     withSocket ctx Router $ \router -> do
-      clientsVar <- startSN router
-      popIDs <- prepInitialPopIDs
-      sendPopIDs
-        
-      -- Main receive loop
+      bind router endpoint
+      clients  <- newIORef Set.empty
+      lastTick <- newIORef =<< getMonotonicTime
+      let intervalS = fromIntegral interval / 1000 :: Double
       forever $ do
-        _ <- receivePayload
-        _ <- evaluateResults
-        sendResults     -- send results to be asynchronously evaluatedf
-        receiveEpsilons -- error vectors from the evaluated results
-        evolvePopulations
-        sendPopIDs
-        -- 
-        msg <- receiveMulti router
-        case msg of
-          [identity', content] -> do
-            atomically $ modifyTVar clientsVar (Set.insert identity')
-            putStrLn $ "Received: " ++ unpack content
-            sendMulti router (identity' :| ["ACK"])
-          _ -> putStrLn "Invalid message format"
-      where
-        startSN :: Socket Router -> IO (TVar (Set.Set ByteString))
-        startSN router = do 
-          bind router "tcp://*:5555"
-          clientsVar <- newTVarIO Set.empty
-          -- Broadcast thread
-          _ <- forkIO $ broadcastLoop router clientsVar
-          return clientsVar
-          
-        prepInitialPopIDs = undefined
-        receivePayload    = undefined
-        evaluateResults   = undefined
-        sendResults       = undefined
-        receiveEpsilons   = undefined
-        evolvePopulations = undefined
-        sendPopIDs        = undefined
-          
-broadcastLoop :: Socket Router -> TVar (Set.Set ByteString) -> IO ()
-broadcastLoop router clientsVar = forever $ do
-    threadDelay 100000  -- 0.1 seconds
-    clients <- atomically $ readTVar clientsVar
-    mapM_ (\clientId -> sendMulti router (clientId :| ["START"])) (Set.toList clients)
-    -- putStrLn "Broadcasted START to all clients"
+        [ready] <- poll (fromIntegral interval) [Sock router [In] Nothing]
+        unless (null ready) $ do
+          msg <- receiveMulti router
+          case msg of
+            [ident, content] -> do
+              modifyIORef' clients (Set.insert ident)
+              when (content /= pHELLO) $
+                handle (UniqueID (unpack ident), content)
+              sendMulti router (ident :| [pACK])
+            _ -> pure ()  -- ignore malformed messages
+        now  <- getMonotonicTime
+        prev <- readIORef lastTick
+        when (now - prev >= intervalS) $ do
+          writeIORef lastTick now
+          cs <- readIORef clients
+          mapM_ (\c -> sendMulti router (c :| [pSTART])) (Set.toList cs)

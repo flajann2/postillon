@@ -1,46 +1,46 @@
 {-# LANGUAGE OverloadedStrings #-}
 
--- | Module    : Data.Stream.Zio.Dealer
--- Description : Raw Payload Dealer
+-- | Module    : Data.Flow.Zio.Dealer
+-- Description : Raw payload dealer
 -- Copyright   : (c) 2025 Fred Mitchell & Atomlogik
 -- License     : MIT
--- Maintainer  : fred.mitchell@atomlogik.de
--- Stability   : stable
+-- Maintainer  : eltoro@atomlogik.de
+-- Stability   : experimental
 -- Portability : portable
-module Data.Flow.Zio.Dealer where
+module Data.Flow.Zio.Dealer
+  ( dealerForever
+  ) where
 
---- import Control.Concurrent.Chan.Unagi
---- import Control.Monad
-import Data.ByteString.Char8 (pack, unpack, ByteString)
-import Data.Restricted ()
---- import Data.String
---- import System.Environment
---- import System.Exit
---- import System.IO
+import Data.ByteString.Char8 (ByteString, pack)
 import System.ZMQ4
 
-import Data.Stream.Zio.Common
+import Data.Flow.Zio.Common
 
--- | Loops forever, calling the send and receive functions you pass in.
---   You must supply a unique identifier. 
-dealerForever :: UniqueID -> (BSPayload -> IO ()) -> (IO BSPayload) -> IO ()
-dealerForever (UniqueID uniqID) zsnd zrcv = withContext $ \ctx -> do
-  withSocket ctx Dealer $ \dealer ->
-    do
+-- | Connect to a router and loop forever.
+--
+--   The dealer first sends 'pHELLO' so the router learns its identity.
+--   Each time the router sends 'pSTART', the producer is called with the
+--   running payload count and its result is sent back. Any other message
+--   from the router ('pACK' included) is passed to the handler.
+dealerForever :: Endpoint                -- ^ router to connect to
+              -> UniqueID                -- ^ this dealer's identity
+              -> (Int -> IO ByteString)  -- ^ produce payload number @i@
+              -> (ByteString -> IO ())   -- ^ handle other router messages
+              -> IO ()
+dealerForever endpoint (UniqueID uniqID) produce handle =
+  withContext $ \ctx ->
+    withSocket ctx Dealer $ \dealer -> do
       setIdentity (restrict (pack uniqID)) dealer
-      connect dealer "tcp://localhost:5555"
-        
-      -- Send initial message
-      -- send dealer [] $ pack $ "Hello from " <> uniqID
-        
-      -- Receive loop
-      let recvLooper i = do
-            response <- receive dealer
-            case unpack response of
-              p | p == pACK   -> putStrLn "Server acknowledged"
-                | p == pSTART -> do
-                    putStrLn $ "Starting data transmission " <> show i <> "..."
-                    send dealer [] $ pack $ "PAYLOAD(" <> uniqID <> "): " <> show i
-                | otherwise   -> putStrLn $ "Received: " <> unpack response
-            recvLooper $ i+1
-      recvLooper 0
+      connect dealer endpoint
+      send dealer [] pHELLO
+      let loop i = do
+            msg <- receive dealer
+            if msg == pSTART
+              then do
+                payload <- produce i
+                send dealer [] payload
+                loop (i + 1)
+              else do
+                handle msg
+                loop i
+      loop 0

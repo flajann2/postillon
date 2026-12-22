@@ -1,9 +1,54 @@
 * postillon
 
+  General-purpose data flow over ZeroMQ, as the =Data.Flow= library.
+
 ** Build
 
-   Run `$ cabal build` to build the project
+   Needs the ZeroMQ C library (e.g. =aura -S zeromq= on Arch).
+
+   Run `$ cabal build` to build the library and all playground programs.
 
 ** Documentation
 
    Run `$ cabal haddock --open` to generate a reference for the API of the project.
+
+** Playground
+
+   Run any of these with `$ cabal run <name> -- <args>`. Start the
+   first program of each pair in one terminal, the second in another.
+
+*** Data.Flow.Zio dealer and router
+
+    | Program      | Arguments                    | Notes                              |
+    |--------------+------------------------------+------------------------------------|
+    | =zio-router= | =[endpoint]=                 | default =tcp://*:5555=             |
+    | =zio-dealer= | =<uniqueID> [endpoint]=      | run several with different IDs     |
+
+    The dealers stream serialized =Payload=s of simulated data; the
+    router decodes and prints them.
+
+*** Raw ZeroMQ experiments
+
+    | Program           | Arguments                 | Pairs with        |
+    |-------------------+---------------------------+-------------------|
+    | =zmq-router=      |                           | =zmq-dealer=      |
+    | =zmq-dealer=      | =<uniqueID>=              | =zmq-router=      |
+    | =zmq-pair-server= |                           | =zmq-pair-client= |
+    | =zmq-pair-client= |                           | =zmq-pair-server= |
+    | =zmq-prompt=      | =<address> <username>=    | =zmq-display=     |
+    | =zmq-display=     | =<address> [<address>…]=  | =zmq-prompt=      |
+
+    Chat example: `zmq-prompt tcp://*:5556 fred` and
+    `zmq-display tcp://localhost:5556`.
+
+*** Performance tests
+
+    | Program          | Arguments                                 |
+    |------------------+-------------------------------------------|
+    | =zmq-local-lat=  | =<bind-to> <message-size> <roundtrips>=   |
+    | =zmq-remote-lat= | =<connect-to> <message-size> <roundtrips>= |
+    | =zmq-local-thr=  | =<bind-to> <message-size> <count>=        |
+    | =zmq-remote-thr= | =<connect-to> <message-size> <count>=     |
+
+    For example, `zmq-local-thr tcp://*:5557 1024 100000`, then
+    `zmq-remote-thr tcp://localhost:5557 1024 100000`.

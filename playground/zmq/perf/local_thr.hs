@@ -1,52 +1,48 @@
-{-# LANGUAGE OverloadedStrings #-}
-import Control.Concurrent
+-- | Throughput test, receiving side. Start this first, then zmq-remote-thr.
+--
+--   usage: zmq-local-thr <bind-to> <message-size> <message-count>
+--   e.g.   zmq-local-thr tcp://*:5557 1024 100000
+module Main (main) where
+
 import Control.Monad
-import System.IO
-import System.Exit
-import System.Environment
-import Data.Time.Clock
-import System.ZMQ4.Monadic
 import qualified Data.ByteString as SB
-import Text.Printf
+import GHC.Clock (getMonotonicTime)
+import System.Environment (getArgs)
+import System.Exit (exitFailure)
+import System.IO
+import System.ZMQ4.Monadic
+import Text.Printf (printf)
 
 main :: IO ()
 main = do
-    args <- getArgs
-    when (length args /= 3) $ do
-        hPutStrLn stderr usage
-        exitFailure
-    let bindTo = args !! 0
-        size   = read $ args !! 1
-        count  = read $ args !! 2
-    runZMQ $ do
-        s <- socket Sub
-        subscribe s ""
-        bind s bindTo
-        receive' s size
-        start <- liftIO $ getCurrentTime
-        loop s count size
-        end <- liftIO $ getCurrentTime
-        liftIO $ printStat start end size count
+  args <- getArgs
+  (bindTo, size, count) <- case args of
+    [b, s, c] -> pure (b, read s, read c)
+    _         -> hPutStrLn stderr usage >> exitFailure
+  runZMQ $ do
+    -- PULL rather than SUB: no slow-joiner message loss, so the
+    -- count always matches what remote_thr sends.
+    s <- socket Pull
+    bind s bindTo
+    receive' s size                 -- first message starts the clock
+    start <- liftIO getMonotonicTime
+    replicateM_ (count - 1) (receive' s size)
+    end <- liftIO getMonotonicTime
+    liftIO $ printStat (end - start) size count
   where
     receive' s sz = do
-        msg <- receive s
-        when (SB.length msg /= sz) $
-            error "message of incorrect size received"
+      msg <- receive s
+      when (SB.length msg /= sz) $
+        error "message of incorrect size received"
 
-    loop s c sz = unless (c < 0) $ do
-        receive' s sz
-        loop s (c - 1) sz
-
-    printStat :: UTCTime -> UTCTime -> Int -> Int -> IO ()
-    printStat start end size count = do
-        let elapsed = fromRational . toRational $ diffUTCTime end start :: Double
-            through = fromIntegral count / elapsed
-            mbits   = (through * fromIntegral size * 8) / 1000000
-        printf "message size: %d [B]\n" size
-        printf "message count: %d\n" count
-        printf "mean throughput: %.3f [msg/s]\n" through
-        printf "mean throughput: %.3f [Mb/s]\n" mbits
+printStat :: Double -> Int -> Int -> IO ()
+printStat elapsed size count = do
+  let through = fromIntegral (count - 1) / elapsed
+      mbits   = through * fromIntegral size * 8 / 1000000
+  printf "message size: %d [B]\n" size
+  printf "message count: %d\n" count
+  printf "mean throughput: %.3f [msg/s]\n" through
+  printf "mean throughput: %.3f [Mb/s]\n" mbits
 
 usage :: String
-usage = "usage: local_thr <bind-to> <message-size> <message-count>"
-
+usage = "usage: zmq-local-thr <bind-to> <message-size> <message-count>"
