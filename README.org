@@ -1,4 +1,5 @@
 * postillon
+#+HTML: <img src="docs/images/postillon.webp" width="160" alt="Postillon"/>
 
   General-purpose data flow over ZeroMQ, as the =Data.Flow= library.
 
@@ -19,36 +20,36 @@
 
 *** Data.Flow.Zio dealer and router
 
-    | Program      | Arguments                    | Notes                              |
-    |--------------+------------------------------+------------------------------------|
-    | =zio-router= | =[endpoint]=                 | default =tcp://*:5555=             |
-    | =zio-dealer= | =<uniqueID> [endpoint]=      | run several with different IDs     |
+    | Program    | Arguments             | Notes                          |
+    |------------+-----------------------+--------------------------------|
+    | =zio-router= | =[endpoint]=            | default =tcp://*:5555=           |
+    | =zio-dealer= | =<uniqueID> [endpoint]= | run several with different IDs |
 
     The dealers stream serialized =Payload=s of simulated data; the
     router decodes and prints them.
 
 *** Raw ZeroMQ experiments
 
-    | Program           | Arguments                 | Pairs with        |
-    |-------------------+---------------------------+-------------------|
-    | =zmq-router=      |                           | =zmq-dealer=      |
-    | =zmq-dealer=      | =<uniqueID>=              | =zmq-router=      |
-    | =zmq-pair-server= |                           | =zmq-pair-client= |
-    | =zmq-pair-client= |                           | =zmq-pair-server= |
-    | =zmq-prompt=      | =<address> <username>=    | =zmq-display=     |
-    | =zmq-display=     | =<address> [<address>…]=  | =zmq-prompt=      |
+    | Program         | Arguments              | Pairs with      |
+    |-----------------+------------------------+-----------------|
+    | =zmq-router=      |                        | =zmq-dealer=      |
+    | =zmq-dealer=      | =<uniqueID>=             | =zmq-router=      |
+    | =zmq-pair-server= |                        | =zmq-pair-client= |
+    | =zmq-pair-client= |                        | =zmq-pair-server= |
+    | =zmq-prompt=      | =<address> <username>=   | =zmq-display=     |
+    | =zmq-display=     | =<address> [<address>…]= | =zmq-prompt=      |
 
     Chat example: `zmq-prompt tcp://*:5556 fred` and
     `zmq-display tcp://localhost:5556`.
 
 *** Performance tests
 
-    | Program          | Arguments                                 |
-    |------------------+-------------------------------------------|
-    | =zmq-local-lat=  | =<bind-to> <message-size> <roundtrips>=   |
+    | Program        | Arguments                                |
+    |----------------+------------------------------------------|
+    | =zmq-local-lat=  | =<bind-to> <message-size> <roundtrips>=    |
     | =zmq-remote-lat= | =<connect-to> <message-size> <roundtrips>= |
-    | =zmq-local-thr=  | =<bind-to> <message-size> <count>=        |
-    | =zmq-remote-thr= | =<connect-to> <message-size> <count>=     |
+    | =zmq-local-thr=  | =<bind-to> <message-size> <count>=         |
+    | =zmq-remote-thr= | =<connect-to> <message-size> <count>=      |
 
     For example, `zmq-local-thr tcp://*:5557 1024 100000`, then
     `zmq-remote-thr tcp://localhost:5557 1024 100000`.
