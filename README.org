@@ -53,3 +53,8 @@
 
     For example, `zmq-local-thr tcp://*:5557 1024 100000`, then
     `zmq-remote-thr tcp://localhost:5557 1024 100000`.
+** Roadmap
+   + Message Typing
+   + More supported message modes
+   + Integration with PowerDeck and Music
+      The idea here is to have an IPC that is both OS- and language-agnostic.

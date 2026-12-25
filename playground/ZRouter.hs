@@ -10,10 +10,17 @@ simulated data from any number of zio-dealers.
 import Data.ByteString (ByteString)
 import Data.Serialize (decode)
 import System.Environment (getArgs)
-import System.IO (BufferMode(..), hSetBuffering, stdout)
+import System.IO (BufferMode(..)
+                 , hSetBuffering
+                 , stdout)
 
 import Data.Flow.Zio
-import SimDatum
+    ( UniqueID(..)
+    , routerForever
+    , Payload(Payload)
+    , NameID(NameID) )
+
+import SimDatum ( SimulatedDatum )
 
 main :: IO ()
 main = do
