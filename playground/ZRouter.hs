@@ -31,11 +31,11 @@ main = do
         []    -> "tcp://*:5555"
   putStrLn $ "zio-router listening on " <> endpoint
   routerForever endpoint 100 handle
-
-handle :: (UniqueID, ByteString) -> IO ()
-handle (UniqueID uid, bytes) =
-  case decode bytes :: Either String (Payload (SimulatedDatum Double)) of
-    Right (Payload (NameID nid) sq datum) ->
-      putStrLn $ uid <> " [" <> nid <> " " <> show sq <> "]: " <> show datum
-    Right other -> putStrLn $ uid <> ": " <> show other
-    Left err    -> putStrLn $ uid <> ": undecodable payload (" <> err <> ")"
+  where
+    handle :: (UniqueID, ByteString) -> IO ()
+    handle (UniqueID uid, bytes) =
+      case decode bytes :: Either String (Payload (SimulatedDatum Double)) of
+        Right (Payload (NameID nid) sq datum) ->
+          putStrLn $ uid <> " [" <> nid <> " " <> show sq <> "]: " <> show datum
+        Right other -> putStrLn $ uid <> ": " <> show other
+        Left err    -> putStrLn $ uid <> ": undecodable payload (" <> err <> ")"
