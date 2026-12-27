@@ -7,7 +7,8 @@ Streams serialized 'Payload's of simulated data to a zio-router.
   usage: zio-dealer <uniqueID> [<endpoint>]
 -}
 
-import Data.Serialize (encode)
+import Codec.Serialise (serialise)
+import Data.ByteString.Lazy qualified as BL
 import System.Environment (getArgs)
 import System.Exit (exitFailure)
 import System.IO (BufferMode (..), hPutStrLn, hSetBuffering, stderr, stdout)
@@ -20,7 +21,7 @@ import Data.Flow.Zio
   , dealerForever
   , newSequence
   )
-import SimDatum ( SimulatedDatum(..) )
+import SimDatum (SimulatedDatum (..))
 
 main :: IO ()
 main = do
@@ -38,7 +39,7 @@ main = do
     sq <- newSequence
     let datum = SimDat (getDatum i)
     putStrLn $ "Sending datum " <> show i <> ": " <> show datum
-    pure $ encode (Payload (NameID uid) sq datum)
+    pure $ BL.toStrict (serialise (Payload (NameID uid) sq datum))
 
   -- 'Start' never reaches here: dealerForever answers it itself.
   handle Ack = pure ()

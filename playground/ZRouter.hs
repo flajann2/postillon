@@ -7,35 +7,39 @@ simulated data from any number of zio-dealers.
   usage: zio-router [<endpoint>]
 -}
 
+import Codec.Serialise (DeserialiseFailure, deserialiseOrFail)
 import Data.ByteString (ByteString)
-import Data.Serialize (decode)
+import Data.ByteString.Lazy qualified as BL
 import System.Environment (getArgs)
-import System.IO (BufferMode(..)
-                 , hSetBuffering
-                 , stdout)
+import System.IO (BufferMode (..), hSetBuffering, stdout)
 
 import Data.Flow.Zio
-    ( UniqueID(..)
-    , routerForever
-    , Payload(Payload)
-    , NameID(NameID) )
-
-import SimDatum ( SimulatedDatum )
+  ( NameID (NameID)
+  , Payload (Payload)
+  , UniqueID (..)
+  , routerForever
+  )
+import SimDatum (SimulatedDatum)
 
 main :: IO ()
 main = do
   hSetBuffering stdout LineBuffering
   args <- getArgs
   let endpoint = case args of
-        (e:_) -> e
-        []    -> "tcp://*:5555"
+        (e : _) -> e
+        [] -> "tcp://*:5555"
   putStrLn $ "zio-router listening on " <> endpoint
   routerForever endpoint 100 handle
-  where
-    handle :: (UniqueID, ByteString) -> IO ()
-    handle (UniqueID uid, bytes) =
-      case decode bytes :: Either String (Payload (SimulatedDatum Double)) of
-        Right (Payload (NameID nid) sq datum) ->
-          putStrLn $ uid <> " [" <> nid <> " " <> show sq <> "]: " <> show datum
-        Right other -> putStrLn $ uid <> ": " <> show other
-        Left err    -> putStrLn $ uid <> ": undecodable payload (" <> err <> ")"
+ where
+  handle :: (UniqueID, ByteString) -> IO ()
+  handle (UniqueID uid, bytes) =
+    case decodePayload bytes of
+      Right (Payload (NameID nid) sq datum) ->
+        putStrLn $ uid <> " [" <> nid <> " " <> show sq <> "]: " <> show datum
+      Right other -> putStrLn $ uid <> ": " <> show other
+      Left err -> putStrLn $ uid <> ": undecodable payload (" <> show err <> ")"
+
+-- | Decode a CBOR payload of simulated data.
+decodePayload ::
+  ByteString -> Either DeserialiseFailure (Payload (SimulatedDatum Double))
+decodePayload = deserialiseOrFail . BL.fromStrict

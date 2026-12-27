@@ -31,6 +31,7 @@ common rts-options
 
 common base
     build-depends: base ^>=4.22.0.0
+                 , serialise
 
 -- Shared settings for the playground executables
 common playground
@@ -51,7 +52,6 @@ library
                      Data.Flow.Zio.Router
     hs-source-dirs:  lib
     build-depends:   bytestring
-                   , cereal
                    , containers
                    , ulid
                    , wide-word
@@ -65,7 +65,6 @@ executable zio-router
     main-is:        ZRouter.hs
     other-modules:  SimDatum
     build-depends:  postillon
-                  , cereal
 
 executable zio-dealer
     import:         playground
@@ -73,7 +72,6 @@ executable zio-dealer
     main-is:        ZDealer.hs
     other-modules:  SimDatum
     build-depends:  postillon
-                  , cereal
 
 -- Playground: raw ZeroMQ experiments -----------------------------------
 
