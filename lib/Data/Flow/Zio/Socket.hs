@@ -12,7 +12,6 @@ Portability : portable
 -}
 module Data.Flow.Zio.Socket
   ( Pattern (..)
-  , Identity
   , Topic
   , Envelope
   , CanLink
@@ -26,7 +25,7 @@ module Data.Flow.Zio.Socket
   , waitReadable
   ) where
 
-import Data.ByteString.Char8 (ByteString, pack)
+import Data.ByteString (ByteString)
 import Data.Kind (Constraint, Type)
 import Data.List.NonEmpty (NonEmpty, (<|))
 import GHC.TypeLits (ErrorMessage (..), TypeError)
@@ -43,12 +42,11 @@ data Pattern
   | Push
   | Pull
 
-type Identity = ByteString
 type Topic = ByteString
 
 -- | Socket kind in, message shape out.
 type family Envelope (p :: Pattern) (a :: Type) :: Type where
-  Envelope 'Router a = (Identity, a)
+  Envelope 'Router a = (UniqueID, a)
   Envelope 'Dealer a = a
   Envelope 'Pub a = (Topic, a)
   Envelope 'Sub a = (Topic, a)
@@ -85,10 +83,10 @@ class (Z.Receiver (Raw p)) => CanReceive (p :: Pattern) where
   unwrap :: Socket p -> [ByteString] -> Either String (Envelope p Message)
 
 instance CanSend 'Router where
-  wrap _ (ident, msg) = ident <| toFrames msg
+  wrap _ (uid, msg) = uniqueIDBytes uid <| toFrames msg
 
 instance CanReceive 'Router where
-  unwrap _ (ident : frames) = (,) ident <$> fromFrames frames
+  unwrap _ (ident : frames) = (,) <$> mkUniqueID ident <*> fromFrames frames
   unwrap _ [] = Left "empty message"
 
 instance CanSend 'Dealer where
@@ -120,9 +118,9 @@ withRouter endpoint action =
 
 -- | Run an action with a dealer connected to an endpoint.
 withDealer :: Endpoint -> UniqueID -> (Socket 'Dealer -> IO a) -> IO a
-withDealer endpoint (UniqueID uid) action =
+withDealer endpoint uid action =
   Z.withContext $ \ctx ->
     Z.withSocket ctx Z.Dealer $ \raw -> do
-      Z.setIdentity (Z.restrict (pack uid)) raw
+      Z.setIdentity (Z.restrict (uniqueIDBytes uid)) raw
       Z.connect raw endpoint
       action (Socket raw)

@@ -10,16 +10,16 @@ Streams serialized 'Payload's of simulated data to a zio-router.
 import Codec.Serialise (serialise)
 import Data.ByteString.Lazy qualified as BL
 import System.Environment (getArgs)
-import System.Exit (exitFailure)
+import System.Exit (die, exitFailure)
 import System.IO (BufferMode (..), hPutStrLn, hSetBuffering, stderr, stdout)
 
 import Data.Flow.Zio
   ( Message (..)
   , NameID (NameID)
   , Payload (Payload)
-  , UniqueID (UniqueID)
   , dealerForever
   , newSequence
+  , uniqueIDFromString
   )
 import SimDatum (SimulatedDatum (..))
 
@@ -33,7 +33,8 @@ main = do
     _ -> do
       hPutStrLn stderr "usage: zio-dealer <uniqueID> [<endpoint>]"
       exitFailure
-  dealerForever endpoint (UniqueID uid) (produce uid) handle
+  dealerID <- either (die . ("zio-dealer: " <>)) pure (uniqueIDFromString uid)
+  dealerForever endpoint dealerID (produce uid) handle
  where
   produce uid i = do
     sq <- newSequence

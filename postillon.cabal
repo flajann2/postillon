@@ -54,6 +54,7 @@ library
     hs-source-dirs:  lib
     build-depends:   bytestring
                    , containers
+                   , text
                    , ulid
                    , wide-word
                    , zeromq4-haskell

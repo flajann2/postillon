@@ -16,7 +16,8 @@ import System.IO (BufferMode (..), hSetBuffering, stdout)
 import Data.Flow.Zio
   ( NameID (NameID)
   , Payload (Payload)
-  , UniqueID (..)
+  , UniqueID
+  , displayUniqueID
   , routerForever
   )
 import SimDatum (SimulatedDatum)
@@ -32,12 +33,14 @@ main = do
   routerForever endpoint 100 handle
  where
   handle :: (UniqueID, ByteString) -> IO ()
-  handle (UniqueID uid, bytes) =
+  handle (dealer, bytes) =
     case decodePayload bytes of
       Right (Payload (NameID nid) sq datum) ->
         putStrLn $ uid <> " [" <> nid <> " " <> show sq <> "]: " <> show datum
       Right other -> putStrLn $ uid <> ": " <> show other
       Left err -> putStrLn $ uid <> ": undecodable payload (" <> show err <> ")"
+   where
+    uid = displayUniqueID dealer
 
 -- | Decode a CBOR payload of simulated data.
 decodePayload ::

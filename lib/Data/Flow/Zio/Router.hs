@@ -11,7 +11,7 @@ module Data.Flow.Zio.Router
   ) where
 
 import Control.Monad (forever, when)
-import Data.ByteString.Char8 (ByteString, unpack)
+import Data.ByteString (ByteString)
 import Data.IORef (modifyIORef', newIORef, readIORef, writeIORef)
 import Data.Set qualified as Set
 import GHC.Clock (getMonotonicTime)
@@ -43,19 +43,19 @@ routerForever endpoint interval handle =
     clients <- newIORef Set.empty
     lastTick <- newIORef =<< getMonotonicTime
     let intervalS = fromIntegral interval / 1000 :: Double
-        register ident = modifyIORef' clients (Set.insert ident)
+        register uid = modifyIORef' clients (Set.insert uid)
         complain err = hPutStrLn stderr ("router: " <> err)
 
-        dispatch (ident, msg) = case msg of
+        dispatch (uid, msg) = case msg of
           Hello -> do
-            register ident
-            send router (ident, Ack)
+            register uid
+            send router (uid, Ack)
           Data payload -> do
-            register ident
-            handle (UniqueID (unpack ident), bs payload)
-            send router (ident, Ack)
-          Start -> complain ("unexpected Start from " <> show ident)
-          Ack -> complain ("unexpected Ack from " <> show ident)
+            register uid
+            handle (uid, bs payload)
+            send router (uid, Ack)
+          Start -> complain ("unexpected Start from " <> displayUniqueID uid)
+          Ack -> complain ("unexpected Ack from " <> displayUniqueID uid)
 
     forever $ do
       ready <- waitReadable router interval
@@ -65,4 +65,4 @@ routerForever endpoint interval handle =
       when (now - prev >= intervalS) $ do
         writeIORef lastTick now
         cs <- readIORef clients
-        mapM_ (\ident -> send router (ident, Start)) cs
+        mapM_ (\uid -> send router (uid, Start)) cs
