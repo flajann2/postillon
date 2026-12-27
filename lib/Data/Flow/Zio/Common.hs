@@ -24,9 +24,7 @@ import Codec.Serialise (deserialiseOrFail, serialise)
 import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
 import Data.ByteString.Lazy qualified as BL
-import Data.Kind (Constraint, Type)
 import Data.List.NonEmpty (NonEmpty (..))
-import GHC.TypeLits (ErrorMessage (..), TypeError)
 
 -- | A ZeroMQ endpoint, e.g. @"tcp://localhost:5555"@ or @"tcp://*:5555"@.
 type Endpoint = String
@@ -72,60 +70,3 @@ fromFrames ["DATA", n, body] = do
   Right (Data (BSPayload i body))
 fromFrames other = Left ("unexpected frames: " <> show other)
 
--- | The kinds of ZeroMQ socket, used at the type level.
-data Pattern
-  = Router
-  | Dealer
-  | Pub
-  | Sub
-  | Push
-  | Pull
-  deriving (Show)
-
-type Identity = ByteString
-type Topic = ByteString
-
--- | Socket kind in, message shape out.
-type family Envelope (p :: Pattern) (a :: Type) :: Type where
-  Envelope 'Router a = (Identity, a)
-  Envelope 'Dealer a = a
-  Envelope 'Pub a = (Topic, a)
-  Envelope 'Sub a = (Topic, a)
-  Envelope 'Push a = a
-  Envelope 'Pull a = a
-
--- | Which sockets may be joined.
-type family CanLink (p :: Pattern) (q :: Pattern) :: Constraint where
-  CanLink 'Router 'Dealer = ()
-  CanLink 'Pub 'Sub = ()
-  CanLink 'Push 'Pull = ()
-  CanLink p q = TypeError ('Text "Can't link these sockets")
-
--- | Stand-in for a real ZeroMQ socket.
-newtype Socket (p :: Pattern) a = Socket (Envelope p a -> IO ())
-
-send :: Socket p a -> Envelope p a -> IO ()
-send (Socket f) = f
-
-link :: (CanLink p q) => Socket p a -> Socket q a -> IO ()
-link _ _ = pure () -- real bind/connect goes here
-
-data Genome = Genome
-
-demo ::
-  Socket 'Router Genome ->
-  Socket 'Dealer Genome ->
-  Socket 'Sub Genome ->
-  Socket 'Push Genome ->
-  Socket 'Pull Genome ->
-  IO ()
-demo rhayader evaluator _listener ventilator worker = do
-  link rhayader evaluator
-  send rhayader ("worker-1", Genome) -- router: needs an identity
-  send evaluator Genome -- dealer: payload only
-  link ventilator worker
-  send ventilator Genome -- push: payload only
-
-  -- Neither of these compiles:
-  -- send rhayader Genome       -- identity missing
-  -- link rhayader _listener    -- router to sub

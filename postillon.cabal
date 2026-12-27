@@ -50,6 +50,7 @@ library
                      Data.Flow.Zio.Common
                      Data.Flow.Zio.Dealer
                      Data.Flow.Zio.Router
+                     Data.Flow.Zio.Socket
     hs-source-dirs:  lib
     build-depends:   bytestring
                    , containers
