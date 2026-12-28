@@ -108,11 +108,19 @@ waitReadable :: Socket p -> Int -> IO Bool
 waitReadable (Socket raw) ms =
   any (not . null) <$> Z.poll (fromIntegral ms) [Z.Sock raw [Z.In] Nothing]
 
+{- | Closing a socket waits this many milliseconds, at most, for messages that
+have not left yet. ZeroMQ would otherwise wait forever for a peer that is not
+there, or no longer reads.
+-}
+lingerMs :: Int
+lingerMs = 1000
+
 -- | Run an action with a router bound to an endpoint.
 withRouter :: Endpoint -> (Socket 'Router -> IO a) -> IO a
 withRouter endpoint action =
   Z.withContext $ \ctx ->
     Z.withSocket ctx Z.Router $ \raw -> do
+      Z.setLinger (Z.restrict lingerMs) raw
       Z.bind raw endpoint
       action (Socket raw)
 
@@ -121,6 +129,7 @@ withDealer :: Endpoint -> UniqueID -> (Socket 'Dealer -> IO a) -> IO a
 withDealer endpoint uid action =
   Z.withContext $ \ctx ->
     Z.withSocket ctx Z.Dealer $ \raw -> do
+      Z.setLinger (Z.restrict lingerMs) raw
       Z.setIdentity (Z.restrict (uniqueIDBytes uid)) raw
       Z.connect raw endpoint
       action (Socket raw)
