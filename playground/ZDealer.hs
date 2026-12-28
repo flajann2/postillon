@@ -21,7 +21,7 @@ import Data.Flow.Zio
   , newSequence
   , uniqueIDFromString
   )
-import SimDatum (SimulatedDatum (..))
+import SimDatum (SimulatedDatum(..))
 
 main :: IO ()
 main = do

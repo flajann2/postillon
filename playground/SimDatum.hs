@@ -3,7 +3,7 @@
 {-# LANGUAGE DerivingStrategies #-}
 
 -- | Simulated data shared by the zio-dealer and zio-router playground examples.
-module SimDatum (SimulatedDatum (..)) where
+module SimDatum (SimulatedDatum(..)) where
 
 import Codec.Serialise (Serialise)
 import GHC.Generics (Generic)

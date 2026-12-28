@@ -12,7 +12,12 @@ module Data.Flow.Zio.Router
 
 import Control.Monad (forever, when)
 import Data.ByteString (ByteString)
-import Data.IORef (modifyIORef', newIORef, readIORef, writeIORef)
+import Data.IORef
+  ( modifyIORef'
+  , newIORef
+  , readIORef
+  , writeIORef
+  )
 import Data.Set qualified as Set
 import GHC.Clock (getMonotonicTime)
 import System.IO (hPutStrLn, stderr)

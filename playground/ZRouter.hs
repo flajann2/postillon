@@ -43,6 +43,6 @@ main = do
     uid = displayUniqueID dealer
 
 -- | Decode a CBOR payload of simulated data.
-decodePayload ::
-  ByteString -> Either DeserialiseFailure (Payload (SimulatedDatum Double))
+decodePayload :: ByteString -> Either DeserialiseFailure
+                 (Payload (SimulatedDatum Double))
 decodePayload = deserialiseOrFail . BL.fromStrict

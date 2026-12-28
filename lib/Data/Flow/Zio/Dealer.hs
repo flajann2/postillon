@@ -14,7 +14,11 @@ import Data.ByteString (ByteString)
 import System.IO (hPutStrLn, stderr)
 
 import Data.Flow.Zio.Common
-import Data.Flow.Zio.Socket (receive, send, withDealer)
+import Data.Flow.Zio.Socket
+  ( receive
+  , send
+  , withDealer
+  )
 
 {- | Connect to a router and loop forever.
 

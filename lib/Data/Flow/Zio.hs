@@ -19,8 +19,7 @@ module Data.Flow.Zio
   , Address (..)
   , Port (..)
   , NameID (..)
-  , Sequence (..)
-  , PopID (..)
+  , SequenceID (..)
   , Payload (..)
   , newSequence
   ) where
@@ -63,19 +62,14 @@ newtype NameID = NameID String
 {- | Sequence ID for making sortable "UUIDs".
   If the use gets more specific, derive a new type from this.
 -}
-newtype Sequence = Sequence Word128
+newtype SequenceID = SequenceID Word128
   deriving stock (Show, Eq, Ord, Generic)
-  deriving anyclass (Serialise)
-
-newtype PopID = PopID Sequence
-  deriving stock (Show, Generic)
   deriving anyclass (Serialise)
 
 -- | Payload defines the handshake flow.
 data Payload a
-  = Payload NameID Sequence a
-  | StartStream NameID Address Sequence Port
-  | PopulationIDs NameID [PopID]
+  = Payload NameID SequenceID a
+  | StartStream NameID Address SequenceID Port
   | EndStream NameID
   | NoData NameID
   deriving stock (Show, Generic)
@@ -83,5 +77,5 @@ data Payload a
 instance (Serialise a) => Serialise (Payload a)
 
 -- | Generate a unique, time-sortable sequence number from a ULID.
-newSequence :: IO Sequence
-newSequence = Sequence . fromInteger . ulidToInteger <$> getULID
+newSequence :: IO SequenceID
+newSequence = SequenceID . fromInteger . ulidToInteger <$> getULID

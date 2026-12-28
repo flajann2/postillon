@@ -75,14 +75,10 @@ data BSPayload = BSPayload
 
 -- | Everything a dealer and a router can say to each other.
 data Message
-  = -- | a dealer announces itself to the router
-    Hello
-  | -- | the router asks a dealer for its next payload
-    Start
-  | -- | the router acknowledges a message
-    Ack
-  | -- | a dealer sends a payload
-    Data BSPayload
+  = Hello          -- ^ a dealer announces itself to the router
+  | Start          -- ^ the router asks a dealer for its next payload
+  | Ack            -- ^ the router acknowledges a message
+  | Data BSPayload -- ^ a dealer sends a payload
   deriving (Show, Eq)
 
 {- | Encode a message as ZeroMQ frames, with its kind in the first frame.
