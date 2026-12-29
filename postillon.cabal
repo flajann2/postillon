@@ -4,7 +4,7 @@ name:               postillon
 -- PVP summary:     +-+------- breaking API changes
 --                  | | +----- non-breaking API additions
 --                  | | | +--- code changes with no API change
-version:            0.1.0.0
+version:            0.1.0.1
 synopsis:           Data flow over ZeroMQ (Data.Flow)
 description:
     General-purpose data flow between processes, built on ZeroMQ.
