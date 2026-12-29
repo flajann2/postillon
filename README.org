@@ -3,11 +3,152 @@
 
   General-purpose data flow over ZeroMQ, as the =Data.Flow= library.
 
+  A router and any number of dealers, in one program or many, on one machine or
+  several, in Haskell or anything else that speaks ZeroMQ.
+
+  + *Typed sockets*: a socket knows its own kind, so forgetting whom a router's
+    message is for does not compile.
+  + *Typed messages*: =Hello=, =Start=, =Ack= and =Data=, each with its kind in a
+    frame of its own. Data that happens to say "ACK" is still data.
+  + *CBOR* payloads, readable from most languages.
+  + *Checked identities*: a dealer's identity always keeps ZeroMQ's rules.
+  + *Closes promptly*: within a second, even if the other side is gone or stuck.
+
+  [[https://github.com/flajann2/powerdeck][PowerDeck]] uses it to let plugins, in Haskell or Python, follow a Stream Deck.
+
+  It is young, and its interface may still change.
+
 ** Build
 
-   Needs the ZeroMQ C library (e.g. =aura -S zeromq= on Arch).
+   Needs GHC 9.14 and the ZeroMQ C library (e.g. =aura -S zeromq= on Arch).
 
    Run `$ cabal build` to build the library and all playground programs.
+
+** Using it in a project
+
+   It is not on Hackage yet. Add this to your =cabal.project=, with the commit you
+   want, and =postillon= to your =build-depends=:
+
+   #+begin_src cabal
+   source-repository-package
+     type:     git
+     location: https://github.com/flajann2/postillon
+     tag:      <commit>
+   #+end_src
+
+*** A router and a dealer
+
+    The simple way is =routerForever= and =dealerForever=. The router asks every
+    dealer it knows for a payload, again and again, here every second:
+
+    #+begin_src haskell
+    module Main (main) where
+
+    import Data.Flow.Zio
+
+    main :: IO ()
+    main = routerForever "tcp://127.0.0.1:5555" 1000 $ \(who, bytes) ->
+      putStrLn (displayUniqueID who <> " sent " <> show bytes)
+    #+end_src
+
+    The dealer makes a payload each time it is asked. Payloads are bytes, and
+    =serialise= turns most things into those:
+
+    #+begin_src haskell
+    module Main (main) where
+
+    import Codec.Serialise (serialise)
+    import Data.ByteString.Lazy qualified as BL
+    import Data.Flow.Zio
+
+    main :: IO ()
+    main = do
+      me <- either fail pure (uniqueIDFromString "worker-1")
+      dealerForever "tcp://127.0.0.1:5555" me produce (const (pure ()))
+     where
+      produce i = pure (BL.toStrict (serialise (i, "some work")))
+    #+end_src
+
+    To read one back, use =deserialiseOrFail=. The playground's =ZRouter.hs= does.
+
+*** Your own loop
+
+    =Data.Flow.Zio.Socket= has the sockets themselves, to talk whenever you like.
+    There is one =send= and one =receive=, and the kind of socket decides what they
+    take and give:
+
+    | Socket            | =send= takes, =receive= gives |
+    |-------------------+-----------------------------|
+    | =Socket 'Router=    | =(UniqueID, Message)=         |
+    | =Socket 'Dealer=    | =Message=                     |
+
+    #+begin_src haskell
+    module Main (main) where
+
+    import Data.Flow.Zio
+    import Data.Flow.Zio.Socket
+
+    main :: IO ()
+    main = withRouter "tcp://127.0.0.1:5555" loop
+     where
+      loop router = do
+        received <- receive router
+        case received of
+          Right (who, msg) -> do
+            putStrLn (displayUniqueID who <> ": " <> show msg)
+            send router (who, Ack)
+            -- send router Ack   does not compile: an Ack for whom?
+          Left why -> putStrLn ("skipped: " <> why)
+        loop router
+    #+end_src
+
+    + A socket belongs to one thread. =waitReadable= waits for a message for a
+      limited time, so that one thread can do other things too.
+    + The types know of publish and subscribe, and push and pull, but there are no
+      functions to open those yet.
+    + =tcp://= and =ipc://= work. =inproc://= does not yet, because each socket has a
+      ZeroMQ context of its own.
+    + There is no encryption and no password. Over =tcp=, keep to a network you trust.
+
+*** Identities
+
+    ZeroMQ wants 1 to 255 bytes, the first of them not zero. =uniqueIDFromString=
+    makes a =UniqueID= from text, and =mkUniqueID= from any bytes, such as a UUID.
+    Both say what is wrong if it breaks the rules. Give each dealer its own.
+
+    The router skips, and reports, dealers that never set one.
+
+** From other languages
+
+   A dealer is a ZeroMQ =DEALER= socket with its identity set. A message is one or
+   more frames:
+
+   | Message | Frames                                          |
+   |---------+-------------------------------------------------|
+   | =Hello=   | =HELLO=                                           |
+   | =Start=   | =START=                                           |
+   | =Ack=     | =ACK=                                             |
+   | =Data=    | =DATA=, a sequence number in CBOR, and the payload |
+
+   In Python, with =pyzmq= and =cbor2=, this is a dealer for the router above:
+
+   #+begin_src python
+   import cbor2
+   import zmq
+
+   dealer = zmq.Context().socket(zmq.DEALER)
+   dealer.setsockopt(zmq.IDENTITY, b"python-1")
+   dealer.connect("tcp://127.0.0.1:5555")
+   dealer.send(b"HELLO")
+
+   count = 0
+   while True:
+       kind, *rest = dealer.recv_multipart()
+       if kind == b"START":
+           payload = cbor2.dumps([count, "some work"])
+           dealer.send_multipart([b"DATA", cbor2.dumps(count), payload])
+           count += 1
+   #+end_src
 
 ** Documentation
 
@@ -25,7 +166,7 @@
     | =zio-router= | =[endpoint]=            | default =tcp://*:5555=           |
     | =zio-dealer= | =<uniqueID> [endpoint]= | run several with different IDs |
 
-    The dealers stream serialized =Payload=s of simulated data; the
+    The dealers stream =Payload=s of simulated data, in CBOR; the
     router decodes and prints them.
 
 *** Raw ZeroMQ experiments
@@ -56,5 +197,5 @@
 ** Roadmap
    + Message Typing
    + More supported message modes
-   + Integration with PowerDeck and Music
+   + Integration with PowerDeck (its plugins use it now) and Music
       The idea here is to have an IPC that is both OS- and language-agnostic.
