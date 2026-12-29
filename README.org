@@ -27,8 +27,10 @@
 
 ** Using it in a project
 
-   It is not on Hackage yet. Add this to your =cabal.project=, with the commit you
-   want, and =postillon= to your =build-depends=:
+   Add =postillon ^>=0.2= to your =build-depends=.
+
+   For a version that is not on Hackage, also add this to your =cabal.project=,
+   with the commit you want:
 
    #+begin_src cabal
    source-repository-package
@@ -245,6 +247,9 @@
    Run `$ cabal haddock --open` to generate a reference for the API of the project.
 
 ** Playground
+
+   These are built in this repository, but not when you install the package, unless
+   you give cabal =-fplayground=.
 
    Run any of these with `$ cabal run <name> -- <args>`. Start the
    first program of each pair in one terminal, the second in another.

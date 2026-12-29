@@ -1,0 +1,5 @@
+packages: .
+
+-- The playground programs are off by default for those who install the package.
+package postillon
+  flags: +playground
