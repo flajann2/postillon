@@ -57,7 +57,7 @@ help: ## List the targets
 version: ## Print the version from the .cabal file
 	@echo $(VERSION)
 
-deps: ## Install the C library it needs (Arch, via aura); GHC 9.14 and cabal are up to you
+deps: ## Install the C library it needs (Arch, via aura); GHC and cabal are up to you
 	aura -S --needed zeromq pkgconf
 
 # --------------------------------------------------------------- build -------
