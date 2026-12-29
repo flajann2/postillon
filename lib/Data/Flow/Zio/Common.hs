@@ -1,7 +1,7 @@
 {-# LANGUAGE OverloadedStrings #-}
 
 {- | Module    : Data.Flow.Zio.Common
-Description : Common types and protocol messages shared by Dealer and Router
+Description : Common types and protocol messages shared by all the sockets
 Copyright   : (c) 2025 Fred Mitchell & Atomlogik
 License     : MIT
 Maintainer  : eltoro@atomlogik.de
@@ -73,7 +73,9 @@ data BSPayload = BSPayload
   }
   deriving (Show, Eq)
 
--- | Everything a dealer and a router can say to each other.
+{- | Everything a dealer and a router can say to each other. Pub\/sub and
+push\/pull run one way only, and normally carry just 'Data'.
+-}
 data Message
   = Hello          -- ^ a dealer announces itself to the router
   | Start          -- ^ the router asks a dealer for its next payload

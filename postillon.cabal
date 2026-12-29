@@ -58,6 +58,8 @@ library
     exposed-modules: Data.Flow.Zio
                      Data.Flow.Zio.Common
                      Data.Flow.Zio.Dealer
+                     Data.Flow.Zio.PubSub
+                     Data.Flow.Zio.PushPull
                      Data.Flow.Zio.Router
                      Data.Flow.Zio.Socket
     hs-source-dirs:  lib
@@ -81,6 +83,36 @@ executable zio-dealer
     import:         playground
     hs-source-dirs: playground
     main-is:        ZDealer.hs
+    other-modules:  SimDatum
+    build-depends:  postillon
+
+-- Playground: Data.Flow.Zio pub/sub and push/pull ----------------------
+
+executable zio-pub
+    import:         playground
+    hs-source-dirs: playground
+    main-is:        ZPub.hs
+    other-modules:  SimDatum
+    build-depends:  postillon
+
+executable zio-sub
+    import:         playground
+    hs-source-dirs: playground
+    main-is:        ZSub.hs
+    other-modules:  SimDatum
+    build-depends:  postillon
+
+executable zio-push
+    import:         playground
+    hs-source-dirs: playground
+    main-is:        ZPush.hs
+    other-modules:  SimDatum
+    build-depends:  postillon
+
+executable zio-pull
+    import:         playground
+    hs-source-dirs: playground
+    main-is:        ZPull.hs
     other-modules:  SimDatum
     build-depends:  postillon
 
@@ -147,4 +179,6 @@ test-suite postillon-test
     type:           exitcode-stdio-1.0
     hs-source-dirs: test
     main-is:        Main.hs
-    build-depends:  postillon
+    build-depends:  bytestring
+                  , postillon
+                  , zeromq4-haskell

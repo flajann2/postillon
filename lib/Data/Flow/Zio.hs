@@ -4,7 +4,7 @@
 {-# OPTIONS_GHC -Wno-orphans #-}
 
 {- | Module    : Data.Flow.Zio
-Description : ZeroMQ-based data flow: stream types and dealer/router
+Description : ZeroMQ-based data flow: stream types, dealer/router, pub/sub, push/pull
 Copyright   : (c) 2025 Fred Mitchell & Atomlogik
 License     : MIT
 Maintainer  : eltoro@atomlogik.de
@@ -15,7 +15,8 @@ module Data.Flow.Zio
   ( module Data.Flow.Zio.Common
   , module Data.Flow.Zio.Dealer
   , module Data.Flow.Zio.Router
-  , Topic (..)
+  , module Data.Flow.Zio.PubSub
+  , module Data.Flow.Zio.PushPull
   , Address (..)
   , Port (..)
   , NameID (..)
@@ -31,6 +32,8 @@ import GHC.Generics (Generic)
 
 import Data.Flow.Zio.Common
 import Data.Flow.Zio.Dealer
+import Data.Flow.Zio.PubSub
+import Data.Flow.Zio.PushPull
 import Data.Flow.Zio.Router
 
 {- | serialise has no instance for Word128, so encode it as a pair of
@@ -39,10 +42,6 @@ Word64s, high half first.
 instance Serialise Word128 where
   encode (Word128 hi lo) = encode (hi, lo)
   decode = uncurry Word128 <$> decode
-
-newtype Topic = Topic String
-  deriving stock (Show, Generic)
-  deriving anyclass (Serialise)
 
 newtype Address = Address String
   deriving stock (Show, Generic)
