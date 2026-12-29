@@ -1,4 +1,4 @@
-cabal-version:      3.14
+cabal-version:      3.4
 name:               postillon
 
 -- PVP summary:     +-+------- breaking API changes
@@ -20,8 +20,17 @@ extra-doc-files:
     CHANGELOG.org
     README.org
 
+-- What GHC2024 adds to GHC2021, spelled out so that GHC before 9.10 can build it
 common extensions
-    default-language: GHC2024
+    default-language:   GHC2021
+    default-extensions: DataKinds
+                        DerivingStrategies
+                        DisambiguateRecordFields
+                        ExplicitNamespaces
+                        GADTs
+                        LambdaCase
+                        MonoLocalBinds
+                        RoleAnnotations
 
 common ghc-options
     ghc-options: -Wall -Widentities
@@ -30,7 +39,7 @@ common rts-options
     ghc-options: -rtsopts -threaded "-with-rtsopts=-N"
 
 common base
-    build-depends: base ^>=4.22.0.0
+    build-depends: base >=4.17 && <4.23
                  , serialise
 
 -- Shared settings for the playground executables

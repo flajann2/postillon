@@ -20,7 +20,7 @@
 
 ** Build
 
-   Needs GHC 9.14 and the ZeroMQ C library (e.g. =aura -S zeromq= on Arch).
+   Needs GHC 9.4 or later, and the ZeroMQ C library (e.g. =aura -S zeromq= on Arch).
 
    Run `$ cabal build` to build the library and all playground programs.
 
