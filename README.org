@@ -3,8 +3,9 @@
 
   General-purpose data flow over ZeroMQ, as the =Data.Flow= library.
 
-  A router and any number of dealers, in one program or many, on one machine or
-  several, in Haskell or anything else that speaks ZeroMQ.
+  Router and dealer, publish and subscribe, push and pull: in one program or
+  many, on one machine or several, in Haskell or anything else that speaks
+  ZeroMQ.
 
   + *Typed sockets*: a socket knows its own kind, so forgetting whom a router's
     message is for does not compile.
@@ -26,8 +27,10 @@
 
 ** Using it in a project
 
-   It is not on Hackage yet. Add this to your =cabal.project=, with the commit you
-   want, and =postillon= to your =build-depends=:
+   Add =postillon ^>=0.2= to your =build-depends=.
+
+   For a version that is not on Hackage, also add this to your =cabal.project=,
+   with the commit you want:
 
    #+begin_src cabal
    source-repository-package
@@ -71,16 +74,92 @@
 
     To read one back, use =deserialiseOrFail=. The playground's =ZRouter.hs= does.
 
+*** Publish and subscribe
+
+    One publisher, any number of subscribers, and each gets every payload on the
+    topics it asked for:
+
+    #+begin_src haskell
+    {-# LANGUAGE OverloadedStrings #-}
+    module Main (main) where
+
+    import Data.Flow.Zio
+
+    main :: IO ()
+    main = pubForever "tcp://127.0.0.1:5558" 1000 $ \i ->
+      pure (if even i then "deck/keys" else "deck/dials", "some news")
+    #+end_src
+
+    #+begin_src haskell
+    {-# LANGUAGE OverloadedStrings #-}
+    module Main (main) where
+
+    import Data.Flow.Zio
+
+    main :: IO ()
+    main = subForever "tcp://127.0.0.1:5558" ["deck/keys"] $ \(topic, bytes) ->
+      print (topic, bytes)
+    #+end_src
+
+    + A subscription matches every topic that starts with it: ="deck"= also gets
+      ="decks"=, and =""= gets everything.
+    + The publisher never waits. Whoever is not connected yet, or is too far
+      behind, misses out, and nobody is told. If every payload matters, use
+      push and pull, or a router.
+
+*** Push and pull
+
+    Each payload goes to just one puller, so this spreads work. The side there is
+    one of binds, and the side there are many of connects. Here is one source of
+    work:
+
+    #+begin_src haskell
+    module Main (main) where
+
+    import Codec.Serialise (serialise)
+    import Data.ByteString.Lazy qualified as BL
+    import Data.Flow.Zio
+
+    main :: IO ()
+    main = pushForever (Bind "tcp://127.0.0.1:5559") $ \i ->
+      pure (BL.toStrict (serialise (i, "some work")))
+    #+end_src
+
+    And a worker, of which you can run several:
+
+    #+begin_src haskell
+    module Main (main) where
+
+    import Data.Flow.Zio
+
+    main :: IO ()
+    main = pullForever (Connect "tcp://127.0.0.1:5559") print
+    #+end_src
+
+    To collect results from many workers, turn it round: =Bind= the pull, and
+    =Connect= the pushes.
+
+    + The pusher waits while there is no puller, or while all their queues are full.
+    + Pullers take turns, whether busy or not, and work waits in a queue for each. If
+      one dies, what was in its queue is lost.
+
 *** Your own loop
 
     =Data.Flow.Zio.Socket= has the sockets themselves, to talk whenever you like.
     There is one =send= and one =receive=, and the kind of socket decides what they
     take and give:
 
-    | Socket            | =send= takes, =receive= gives |
-    |-------------------+-----------------------------|
-    | =Socket 'Router=    | =(UniqueID, Message)=         |
-    | =Socket 'Dealer=    | =Message=                     |
+    | Socket           | =send= takes, =receive= gives    |
+    |------------------+----------------------------------|
+    | =Socket 'Router= | =(UniqueID, Message)=            |
+    | =Socket 'Dealer= | =Message=                        |
+    | =Socket 'Pub=    | =(Topic, Message)=, send only    |
+    | =Socket 'Sub=    | =(Topic, Message)=, receive only |
+    | =Socket 'Push=   | =Message=, send only             |
+    | =Socket 'Pull=   | =Message=, receive only          |
+
+    Open them with =withRouter=, =withDealer=, =withPub=, =withSub=, =withPush= and
+    =withPull=. =subscribe= and =unsubscribe= change a subscriber's topics later on.
 
     #+begin_src haskell
     module Main (main) where
@@ -104,8 +183,6 @@
 
     + A socket belongs to one thread. =waitReadable= waits for a message for a
       limited time, so that one thread can do other things too.
-    + The types know of publish and subscribe, and push and pull, but there are no
-      functions to open those yet.
     + =tcp://= and =ipc://= work. =inproc://= does not yet, because each socket has a
       ZeroMQ context of its own.
     + There is no encryption and no password. Over =tcp=, keep to a network you trust.
@@ -150,11 +227,29 @@
            count += 1
    #+end_src
 
+   =PUSH= and =PULL= use the same frames. =PUB= and =SUB= have the topic as one more
+   frame, in front. So this is a subscriber for the publisher above:
+
+   #+begin_src python
+   import zmq
+
+   sub = zmq.Context().socket(zmq.SUB)
+   sub.setsockopt(zmq.SUBSCRIBE, b"deck/keys")
+   sub.connect("tcp://127.0.0.1:5558")
+
+   while True:
+       topic, kind, number, payload = sub.recv_multipart()
+       print(topic, payload)
+   #+end_src
+
 ** Documentation
 
    Run `$ cabal haddock --open` to generate a reference for the API of the project.
 
 ** Playground
+
+   These are built in this repository, but not when you install the package, unless
+   you give cabal =-fplayground=.
 
    Run any of these with `$ cabal run <name> -- <args>`. Start the
    first program of each pair in one terminal, the second in another.
@@ -168,6 +263,15 @@
 
     The dealers stream =Payload=s of simulated data, in CBOR; the
     router decodes and prints them.
+
+*** Data.Flow.Zio pub/sub and push/pull
+
+    | Program  | Arguments              | Notes                                  |
+    |----------+------------------------+----------------------------------------|
+    | =zio-pub=  | =[endpoint]=             | default =tcp://*:5558=                   |
+    | =zio-sub=  | =[<topic> [<endpoint>]]= | =wave/sin=, =wave/cos=, or all by default  |
+    | =zio-push= | =[endpoint]=             | default =tcp://*:5559=                   |
+    | =zio-pull= | =[endpoint]=             | run several, and they share the work   |
 
 *** Raw ZeroMQ experiments
 

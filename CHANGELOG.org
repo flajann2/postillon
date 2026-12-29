@@ -1,5 +1,15 @@
 # Revision history for postillon
 
+## 0.2.0.0 -- 2026-12-29
+
+* Publish/subscribe: pubForever, subForever, withPub, withSub, subscribe and
+  unsubscribe.
+* Push/pull: pushForever, pullForever, withPush and withPull.
+* Breaking: Data.Flow.Zio's Topic is now the ByteString that sockets use. The
+  newtype over String, which nothing used, is gone.
+* The playground programs are built only with the playground flag.
+* A real test suite, and bounds on all dependencies.
+
 ## 0.1.0.0 -- YYYY-mm-dd
 
 * First version. Released on an unsuspecting world.
