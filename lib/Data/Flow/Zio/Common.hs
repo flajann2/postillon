@@ -87,14 +87,14 @@ The sequence number is encoded as CBOR.
 toFrames :: Message -> NonEmpty ByteString
 toFrames Hello = "HELLO" :| []
 toFrames Start = "START" :| []
-toFrames Ack = "ACK" :| []
+toFrames Ack = "ACK"     :| []
 toFrames (Data (BSPayload n body)) = "DATA" :| [BL.toStrict (serialise n), body]
 
 -- | Decode ZeroMQ frames, not counting any identity frame.
 fromFrames :: [ByteString] -> Either String Message
 fromFrames ["HELLO"] = Right Hello
 fromFrames ["START"] = Right Start
-fromFrames ["ACK"] = Right Ack
+fromFrames ["ACK"]   = Right Ack
 fromFrames ["DATA", n, body] = do
   i <- first show (deserialiseOrFail (BL.fromStrict n))
   Right (Data (BSPayload i body))

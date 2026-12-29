@@ -14,6 +14,11 @@ import Data.ByteString (ByteString)
 import System.IO (hPutStrLn, stderr)
 
 import Data.Flow.Zio.Common
+  ( BSPayload (BSPayload)
+  , Endpoint
+  , Message (Data, Hello, Start)
+  , UniqueID
+  )
 import Data.Flow.Zio.Socket
   ( receive
   , send

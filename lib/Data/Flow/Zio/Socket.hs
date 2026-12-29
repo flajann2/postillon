@@ -32,15 +32,20 @@ import GHC.TypeLits (ErrorMessage (..), TypeError)
 import System.ZMQ4 qualified as Z
 
 import Data.Flow.Zio.Common
+  ( Endpoint
+  , Message
+  , UniqueID
+  , fromFrames
+  , mkUniqueID
+  , toFrames
+  , uniqueIDBytes
+  )
 
 -- | The kinds of ZeroMQ socket, used at the type level.
 data Pattern
-  = Router
-  | Dealer
-  | Pub
-  | Sub
-  | Push
-  | Pull
+  = Router  | Dealer -- ^ Router Dealer
+  | Pub     | Sub    -- ^ Pub Sub
+  | Push    | Pull   -- ^ Push Pull
 
 type Topic = ByteString
 

@@ -23,7 +23,18 @@ import GHC.Clock (getMonotonicTime)
 import System.IO (hPutStrLn, stderr)
 
 import Data.Flow.Zio.Common
-import Data.Flow.Zio.Socket (receive, send, waitReadable, withRouter)
+  ( BSPayload (bs)
+  , Endpoint
+  , Message (Ack, Data, Hello, Start)
+  , UniqueID
+  , displayUniqueID
+  )
+import Data.Flow.Zio.Socket
+  ( receive
+  , send
+  , waitReadable
+  , withRouter
+  )
 
 {- | Bind a router and loop forever.
 
@@ -45,9 +56,9 @@ routerForever ::
   IO ()
 routerForever endpoint interval handle =
   withRouter endpoint $ \router -> do
-    clients <- newIORef Set.empty
+    clients  <- newIORef Set.empty
     lastTick <- newIORef =<< getMonotonicTime
-    let intervalS = fromIntegral interval / 1000 :: Double
+    let intervalS    = fromIntegral interval / 1000 :: Double
         register uid = modifyIORef' clients (Set.insert uid)
         complain err = hPutStrLn stderr ("router: " <> err)
 
@@ -65,7 +76,7 @@ routerForever endpoint interval handle =
     forever $ do
       ready <- waitReadable router interval
       when ready $ receive router >>= either complain dispatch
-      now <- getMonotonicTime
+      now  <- getMonotonicTime
       prev <- readIORef lastTick
       when (now - prev >= intervalS) $ do
         writeIORef lastTick now
